@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Question → JSON | Agent local</title>
+  <style>
+    :root{color-scheme:dark;--bg:#101315;--panel:#181d20;--line:#2b3438;--muted:#a2afb2;--text:#edf2ef;--lime:#c8f169;--red:#ff8b78}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% 0%,#27322a 0,transparent 36%),var(--bg);color:var(--text);font:15px/1.5 Inter,Segoe UI, sans-serif}
+    main{max-width:1080px;margin:auto;padding:48px 24px 72px}.top{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:42px}.brand{font-size:13px;letter-spacing:.13em;text-transform:uppercase;color:var(--lime);font-weight:700}.status{color:var(--muted);font-size:13px}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#687477;margin-right:8px}.dot.on{background:var(--lime);box-shadow:0 0 12px #c8f16988}.dot.off{background:var(--red)}
+    h1{font-size:clamp(38px,7vw,72px);line-height:1;letter-spacing:-.055em;margin:0 0 16px;max-width:750px}h1 span{color:var(--lime)}.intro{color:var(--muted);max-width:650px;margin-bottom:34px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.card{background:#181d20e8;border:1px solid var(--line);border-radius:15px;padding:20px}.wide{grid-column:1/-1}label{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:650;margin:0 0 10px}.hint{color:var(--muted);font-size:12px;font-weight:400}textarea{width:100%;resize:vertical;background:#101416;border:1px solid #303a3e;border-radius:9px;color:var(--text);padding:13px;font:13px/1.6 ui-monospace,Consolas,monospace;outline:none}textarea:focus{border-color:#849d50}#instruction{height:80px;font-family:inherit}#source{height:190px}#schema{height:290px}.actions{display:flex;align-items:center;gap:14px;margin-top:18px}button{border:0;border-radius:9px;background:var(--lime);color:#182012;font-weight:750;padding:13px 20px;cursor:pointer}button:disabled{opacity:.55;cursor:wait}.note{font-size:12px;color:var(--muted)}.result{display:none;margin-top:18px}.result.show{display:block}.error{color:var(--red);white-space:pre-wrap}.result pre{margin:0;background:#101416;border:1px solid var(--line);border-radius:9px;padding:16px;overflow:auto;color:#d7f6a4;font:13px/1.6 ui-monospace,Consolas,monospace;min-height:80px}.resulthead{display:flex;justify-content:space-between;align-items:center;margin:0 0 9px}.resulthead button{padding:7px 11px;font-size:12px}.footer{margin-top:28px;color:var(--muted);font-size:12px}
+    @media(max-width:700px){main{padding:30px 16px 50px}.grid{grid-template-columns:1fr}.wide{grid-column:auto}.top{margin-bottom:32px}}
+  </style>
+</head>
+<body><main>
+  <div class="top"><div class="brand">Local intelligence · v1</div><div class="status"><span class="dot" id="dot"></span><span id="status">Vérification du modèle…</span></div></div>
+  <h1>Une question.<br><span>Un JSON net.</span></h1>
+  <p class="intro">Transformez un texte en données structurées. Le modèle tourne sur votre machine, et le résultat est validé selon votre schéma.</p>
+  <section class="grid">
+    <div class="card"><label for="instruction">Ce que vous cherchez <span class="hint">objectif d’extraction</span></label><textarea id="instruction">Extrais le nom, l’âge et la ville de la personne.</textarea></div>
+    <div class="card"><label for="source">Texte à analyser</label><textarea id="source">Jean Martin a 30 ans et vit à Paris.</textarea></div>
+    <div class="card wide"><label for="schema">Schéma de sortie <span class="hint">JSON Schema · objet</span></label><textarea id="schema" spellcheck="false">{
+  "type": "object",
+  "properties": {
+    "nom": {"type": "string"},
+    "age": {"type": "integer"},
+    "ville": {"type": "string"}
+  },
+  "required": ["nom", "age", "ville"],
+  "additionalProperties": false
+}</textarea></div>
+  </section>
+  <div class="actions"><button id="run">Générer le JSON <span aria-hidden="true">↗</span></button><span class="note">Traitement local · aucune donnée envoyée au cloud</span></div>
+  <section class="card result" id="result"><div class="resulthead"><label style="margin:0">Résultat validé</label><button id="copy">Copier</button></div><pre id="output"></pre></section>
+  <div class="footer">Qwen3 · sortie contrainte · validation JSON Schema</div>
+</main>
+<script>
+const $=id=>document.getElementById(id), btn=$('run');
+async function check(){try{const r=await fetch('/api/status');const s=await r.json();$('dot').className='dot '+(s.connected?'on':'off');$('status').textContent=s.connected?`${s.model} · ${s.provider}`:`${s.model} · serveur hors ligne`}catch{$('dot').className='dot off';$('status').textContent='Application hors ligne'}}
+btn.onclick=async()=>{const box=$('result');box.className='card result show';$('output').className='';$('output').textContent='Le modèle prépare votre résultat…';btn.disabled=true;try{let schema;try{schema=JSON.parse($('schema').value)}catch{throw Error('Le schéma contient une erreur JSON.')}const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({instruction:$('instruction').value,source_text:$('source').value,schema})});const data=await r.json();if(!r.ok)throw Error(data.detail||'Erreur inattendue');$('output').textContent=JSON.stringify(data.data,null,2)}catch(e){$('output').className='error';$('output').textContent=e.message}finally{btn.disabled=false}};
+$('copy').onclick=async()=>{await navigator.clipboard.writeText($('output').textContent);$('copy').textContent='Copié';setTimeout(()=>$('copy').textContent='Copier',1200)};check();setInterval(check,15000);
+</script></body></html>
